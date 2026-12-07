@@ -18,7 +18,8 @@ The `index.html` page accepts the following query parameters:
 
 | Parameter | Description |
 | --- | --- |
-| `mode` | Selects the playback/animation mode:`tts_azure1` — Azure TTS + visemes`tts_azure2` — Azure TTS + ArKit blendshapes`tts_azure3` — Azure TTS + local lipsync`tts_elevenlabs` — ElevenLabs TTS + local lipsync`raw_stream` — expects raw PCM data as an array to animate the model, played back once [`audio_end`](#47-starting-playback-audio_end) is received |
+| `mode` | Selects the playback/animation mode:`tts_azure1` — Azure TTS + visemes`tts_azure2` — Azure TTS + ArKit blendshapes`tts_azure3` — Azure TTS + local lipsync`tts_elevenlabs` — ElevenLabs TTS + local lipsync`raw_stream` — expects raw PCM data as an array to animate the model, played back once [`audio_end`](#47-starting-playback-audio_end) is received, or while it arrives with `progressive_playback` |
+| `progressive_playback` | Enables [progressive playback](#5-progressive-playback-in-raw_stream-mode): the avatar starts speaking while the audio is still arriving instead of waiting for [`audio_end`](#47-starting-playback-audio_end). `1` enables it; `0` or `false` disables it, and any other value also enables it. Disabled by default. Takes effect only with `mode=raw_stream` and is ignored in other modes. Available since LiveSpeak 1.9.0. |
 | `lang` | Sets the voice language. Works the same as [`set_language`](#42-setting-language-set_language) command. |
 | `custom_model` | A flag-like parameter (no value needed) that tells the iframe to expect a custom model through the [`load_model`](#48-loading-a-custom-model-load_model) command and to hide the default sample model. |
 | `framing` | Camera framing preset: `bust` (default) or `body`. See [camera framing](#49-setting-camera-framing-set_camera). |
@@ -282,7 +283,7 @@ iframe.contentWindow.postMessage(payload, '*', [chunk.buffer]);
 
 > This command is intended for `mode: 'raw_stream'`, where LiveSpeak expects raw PCM data to animate the model.
 
-You can send the audio in as many `pcm` chunks as you like. LiveSpeak **accumulates** them and does not start playback until it receives the [`audio_end`](#47-starting-playback-audio_end) command.
+You can send the audio in as many `pcm` chunks as you like. By default, LiveSpeak **accumulates** them and does not start playback until it receives the [`audio_end`](#47-starting-playback-audio_end) command. To have the avatar start speaking while the audio is still arriving, enable [progressive playback](#5-progressive-playback-in-raw_stream-mode).
 
 ### 4.7 Starting playback (`audio_end`)
 
@@ -307,9 +308,9 @@ for (const chunk of chunks) {
 iframe.contentWindow.postMessage({ eventName: 'audio_end' }, '*');
 ```
 
-While playing, the avatar reports its progress through the [`avatar_state_changed`](#32-avatar_state_changed-event) event: **Thinking** while the buffered audio is being prepared, then **Speaking**, and **Ready** again once the playback is over.
+While playing, the avatar reports its progress through the [`avatar_state_changed`](#32-avatar_state_changed-event) event: **Thinking** while the buffered audio is being prepared, then **Speaking**, and **Ready** again once the playback is over. With [progressive playback](#5-progressive-playback-in-raw_stream-mode) there is no **Thinking** step.
 
-> Both `pcm` and `audio_end` are only accepted in `raw_stream` mode and only when the avatar is in the **Ready** state. Otherwise LiveSpeak replies with a [`message_processing_error`](#33-message_processing_error-event) event (`reason: "Raw streaming isn't configured"` or `Invalid avatar state: <state>`).
+> Both `pcm` and `audio_end` are only accepted in `raw_stream` mode and only when the avatar is in the **Ready** state. Otherwise LiveSpeak replies with a [`message_processing_error`](#33-message_processing_error-event) event (`reason: "Raw streaming isn't configured"` or `Invalid avatar state: <state>`). With [progressive playback](#5-progressive-playback-in-raw_stream-mode), they are also accepted while the utterance is playing.
 
 ### 4.8 Loading a custom model (`load_model`)
 
@@ -416,3 +417,73 @@ Message parameters:
 The colour is applied after LiveSpeak's post-processing, so the rendered background matches the value you provide exactly. This lets you match the avatar's background to your page.
 
 > Transparent backgrounds are not supported. To place the avatar over your own artwork, set `background` to the colour of your backdrop. Passing `transparent` returns a [`message_processing_error`](#33-message_processing_error-event).
+
+## 5. Progressive playback in `raw_stream` mode
+
+> Available since LiveSpeak 1.9.0.
+
+By default, `raw_stream` mode buffers the whole utterance and the avatar starts speaking only after [`audio_end`](#47-starting-playback-audio_end), so the delay before the first word equals the length of the utterance. With progressive playback, the avatar starts speaking as soon as about **250 ms** of audio has arrived and keeps playing the chunks as they come in. The delay before the first word stays the same no matter how long the utterance is.
+
+Progressive playback is enabled with the `progressive_playback` [query parameter](#1-creating-the-iframe), together with `mode=raw_stream`:
+
+```
+https://metaperson.avatarsdk.com/livespeak/index.html?mode=raw_stream&progressive_playback=1
+```
+
+There is no command to switch it on or off during a session. Integrations that don't set the parameter keep the buffered behaviour described in [4.6](#46-sending-raw-pcm-audio-pcm) and [4.7](#47-starting-playback-audio_end).
+
+### 5.1 Message flow
+
+The message format doesn't change: [`pcm`](#46-sending-raw-pcm-audio-pcm) carries mono **32-bit float** PCM at **16000 Hz** with the buffer passed in the transfer list, and [`audio_end`](#47-starting-playback-audio_end) is sent exactly once at the end of the utterance. What changes is when you can send them:
+
+- An utterance starts with its first `pcm` — there is no separate "start" message — and ends with `audio_end`.
+- Send the first `pcm` of an utterance when the avatar is in the **Ready** state.
+- The following `pcm` chunks and `audio_end` are accepted while the avatar is already **Speaking** or **WaitingForTouch**. Keep sending chunks as soon as you have them while the avatar speaks.
+- There is no **Thinking** state: the avatar goes from **Ready** straight to **Speaking**.
+- Once everything has been played, the avatar returns to **Ready** and is ready for the next utterance. Start sending the audio of the next utterance only after **Ready**: chunks sent between `audio_end` and **Ready** don't open a new utterance.
+- Chunks of about **100 ms** work well.
+- If the audio arrives slower than it plays, the avatar falls silent and closes its mouth until the next chunk arrives, then continues. The utterance doesn't end at that point — only `audio_end` closes it.
+- `audio_end` without a single `pcm` before it is an error: LiveSpeak replies with a [`message_processing_error`](#33-message_processing_error-event) event with `reason: "No audio data has been received for this utterance"`.
+
+### 5.2 Example
+
+```js
+const iframe = document.getElementById('livespeak-iframe');
+iframe.src = 'https://metaperson.avatarsdk.com/livespeak/index.html'
+           + '?mode=raw_stream&progressive_playback=1';
+
+window.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || data.source !== 'livespeak') return;
+
+  if (data.eventName === 'livespeak_loaded') {
+    iframe.contentWindow.postMessage(
+      { eventName: 'authenticate', clientId: clientId, clientSecret: clientSecret }, '*');
+  }
+
+  if (data.eventName === 'avatar_state_changed' && data.avatarState === 'Ready') {
+    // the next utterance can start here
+  }
+});
+
+// samples: Float32Array, mono, 16000 Hz — about 100 ms per chunk.
+// Send each chunk as soon as it is produced, also while the avatar is speaking.
+function sendChunk(samples) {
+  iframe.contentWindow.postMessage(
+    { eventName: 'pcm', buffer: samples.buffer }, '*', [samples.buffer]);
+}
+
+// Call exactly once, after the last chunk of the utterance.
+function finishUtterance() {
+  iframe.contentWindow.postMessage({ eventName: 'audio_end' }, '*');
+}
+```
+
+The buffer is transferred to the iframe, so the `Float32Array` cannot be used after it is sent.
+
+The [Raw stream sample](./samples.md#raw-stream-sample) shows progressive playback with audio from a microphone and from an audio file.
+
+### 5.3 Limitations
+
+- On iOS, where LiveSpeak plays audio through HTML5 audio instead of Web Audio, progressive playback isn't supported. LiveSpeak automatically falls back to buffered playback and logs a warning to the browser console; no error is reported to the host page.
+- Browser autoplay policy applies as before: if audio playback is blocked, the avatar switches to **WaitingForTouch** and waits for a click or tap on the iframe.
