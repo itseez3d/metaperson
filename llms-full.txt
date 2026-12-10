@@ -921,6 +921,19 @@ There are several configuration slots where you can define parameters: **avatar*
 ## Desktop Version
 
 
+### 2.2.0 (2026-12-09)
+
+https://metaperson.avatarsdk.com/2.2.0/iframe.html
+
+**Release notes**:
+
+  * Added facial rig generation for Humanoid models
+  * Added an option to export models with an Armature root node
+  * Added VRM export with facial animations
+  * Added [Avatar SDK Move](/move) support for Humanoid models
+  * Updated the avatar viewer UI
+  * Bug fixes
+
 ### 2.1.2 (2026-11-23)
 
 https://metaperson.avatarsdk.com/2.1.2/iframe.html
