@@ -5,6 +5,15 @@ description: "Release notes and download links for the desktop version of MetaPe
 ---
 # Desktop Version
 
+### 2.3.0 (2026-12-22)
+
+https://metaperson.avatarsdk.com/2.3.0/iframe.html
+
+**Release notes**:
+
+  * Added an option to unlock all assets for 1 coin
+  * UI improvements
+
 ### 2.2.0 (2026-12-09)
 
 https://metaperson.avatarsdk.com/2.2.0/iframe.html
