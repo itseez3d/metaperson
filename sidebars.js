@@ -37,6 +37,7 @@ const sidebars = {
 		link: {type: 'doc', id: 'index'},
 		items:[
 			'metaperson-creator/roblox_avatars',
+			'metaperson-creator/export_to_vrchat',
 			'metaperson-creator/cartoonish',
 			'metaperson-creator/expressions_pack'
 		]
