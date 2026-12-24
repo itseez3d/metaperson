@@ -4,6 +4,14 @@
 
 # Desktop Version
 
+### 2.4.0 (2026-12-24)
+
+https://metaperson.avatarsdk.com/2.4.0/iframe.html
+
+**Release notes**:
+
+  * Added [VRChat export](/export_to_vrchat)
+
 ### 2.3.0 (2026-12-22)
 
 https://metaperson.avatarsdk.com/2.3.0/iframe.html
