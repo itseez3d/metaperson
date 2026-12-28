@@ -16,6 +16,8 @@ There are two versions of MetaPerson Creator: **Desktop** and **Mobile**.
 
 **Mobile**: https://mobile.metaperson.avatarsdk.com/generator
 
+The Mobile version can be embedded in an `iframe` or opened as a top-level page in a native app's WebView (Android, iOS). In a WebView the page is switched to the integration mode by the `authenticate` message; send it after `metaperson_creator_loaded`, as in an iframe.
+
 ## Configuration Messages
 
 These messages can be sent only once right after MetaPerson Creator was loaded.
@@ -23,7 +25,7 @@ These messages can be sent only once right after MetaPerson Creator was loaded.
 * [**Authentication parameters**](#authentication-parameters) - in this message, you should specify your developer credentials. This ensures that your website or application is authorized to access the creator. 
 If you provide an incorrect CLIENT_ID or CLIENT_SECRET, export functionality will be unavailable. So please check these values. Go to [developer credentials](/getting_started#developer-credentials) to get more info.
 
-* [**Export Parameters**](#export-parameters) - in this message, you can configure export parameters for your avatar. You can specify the format of the exported file (such as GLB, GLTF, or FBX), the level of detail for the exported mesh, the resolution of textures, and the format.
+* [**Export Parameters**](#export-parameters) - in this message, you can configure export parameters for your avatar. You can specify the format of the exported file (such as GLB, GLTF, FBX or VRM), the level of detail for the exported mesh, the resolution of textures, and the format.
 
 * [**UI Parameters**](#ui-parameters) - in this message, you can configure some parts of the UI of MetaPerson Creator. E.g. hide some buttons or rename text for them.
 
@@ -47,27 +49,29 @@ Message parameters:
 * `clientId` - CLIENT_ID of your developer account.
 * `clientSecret` - CLIENT_SECRET of your developer account.
 * `accessToken` - for enhanced security, you can provide an `accessToken` instead of exposing `clientId` and `clientSecret` in client-side code. The token should be obtained via [REST API](https://api.avatarsdk.com/samples/curl_metaperson_20/#authorization). 
-Below is the CURL sample for getting the token.
+Below is the CURL sample for getting the token. Both versions accept it.
 
-```js
-CLIENT_ID="xFXeBr4shmgHUiymYwW7sDOO9BbwtL3eJkCE3OKu"
-CLIENT_SECRET="hpAYUxCLfKHEkIvRgXTZzGyMvgDj7Tdg4gBhu5nmXjtW0ODMj0HUCt3tmKMBtm94qzcNsVhK6xXj2PKEop7BxBi1W9XMvyx3p9tJVP6mGY19THuS6mNSnJiQI1vQ0QE6"
+```bash
+CLIENT_ID="<your client id>"
+CLIENT_SECRET="<your client secret>"
 
 curl -X POST --user "$CLIENT_ID:$CLIENT_SECRET" \
      "https://api.avatarsdk.com/o/token/" \
      -F "grant_type=client_credentials"
+```
 
+```json
 {
-  "access_token": "PAvD64lbikgVA0GzxgKV2ZhLnPbZ8P",
+  "access_token": "<token>",
   "token_type": "Bearer",
   "expires_in": 36000,
   "scope": "read write"
 }
-
-TOKEN="PAvD64lbikgVA0GzxgKV2ZhLnPbZ8P"
 ```
 
-MetaPerson Creator sends the result of the authentication in the [`authentication_status`](#authentication-status) event.
+In the Mobile version, if both `clientId`/`clientSecret` and `accessToken` are given, the client keys are used.
+
+MetaPerson Creator sends the result of the authentication in the [`authentication_status`](#authentication-status) event (both versions).
 
 ### Export Parameters
 
@@ -82,8 +86,8 @@ let exportParametersMessage = {
     "lod" : 1,
     "textureProfile" : "1K.jpg",
     "useZip" : true,
-    "headOnly" : "false",
-    "removeNeckLayers" : 0
+    "headOnly" : false,
+    "removeNeckLayers" : 0,
     "exportTemplateJson": "{\"outfits_shoes\":{\"apply_visibility_masks\" : false}}"
 };
 evt.source.postMessage(exportParametersMessage, "*");
@@ -92,22 +96,24 @@ evt.source.postMessage(exportParametersMessage, "*");
 Message parameters:
 
 * `eventName` - should be set to `set_export_parameters`. This tells MetaPerson Creator which request you're making.
-* `format` - this parameter specifies the format of the exported file. Supported formats are `gltf`, `glb`, and `fbx`.
+* `format` - this parameter specifies the format of the exported file. Supported formats are `gltf`, `glb`, `fbx` and `vrm`. An unknown or missing value exports FBX.
 * `lod` - this parameter specifies the level of detail (LOD) for the exported mesh. The higher the LOD index, the less detailed the exported mesh is. Supported LODs are: `1` and `2`.
 * `textureProfile` - this parameter specifies the texture profile for the exported file. This determines the quality of the textures used in the exported file. Supported texture profiles are:
   * `4K.png`, `2K.png`, `1K.png`
   * `4K.jpg`, `2K.jpg`, `1K.jpg`
   * `4K.webp`, `2K.webp`, `1K.webp`
-* `useZip` - by default, MetaPerson Creator returns a link to a ZIP archive with an exported model. You can set it to `false`, to get a direct link to a GLB of FBX file.
+* `useZip` - by default, MetaPerson Creator returns a link to a ZIP archive with an exported model. You can set it to `false`, to get a direct link to a GLB or FBX file.
 * `headOnly` - exports only the head portion of a 3D model.
-* `removeNeckLayers` - controls how many polygon layers of the neck to remove/cut from the model. Supported values: 
+* `removeNeckLayers` - controls how many polygon layers of the neck to remove/cut from the model (used with `headOnly`). Supported values: 
   * `0-12` for LOD1, 
   * `0-8` for LOD2.
 * `removeTransparentCornea` - if `true`, removes the Cornea mesh when transparent.
 * `animationName` - name of the animation to export.
-* `animationAsBindPose` - if `true`, uses the first animation frame as the bind pose (instead of T-Pose).
-* `exportModelInfo` - if `true`, the exported archive includes a *model.json* file containing the avatar's color data: skin, hair, eyes, eyebrows and lips.
+* `animationAsBindPose` - if `true`, uses the first animation frame as the bind pose (instead of T-Pose). Requires `animationName`.
+* `exportModelInfo` - if `true`, the exported archive includes a *model.json* file containing the avatar's color data: skin, hair, eyes, eyebrows and lips. Works only with `useZip`.
 * `exportTemplateJson` - JSON with common parameters that are applied to all exported avatars. See more details about [export template](#export-template). 
+
+Boolean parameters may be passed as booleans or as the strings `"true"` / `"false"`.
 
 **Available Animations**
 
@@ -120,7 +126,8 @@ Message parameters:
 * Facial Animations: `ArKitDemo_001` to `ArKitDemo_005`.
  
 **Notes**
- * Mobile Limitations: The following parameters are **not supported** in the Mobile version: `headOnly`, `removeNeckLayers`, `removeTransparentCornea`, `animationName`, `animationAsBindPose`.
+ * All of the parameters above are supported by both versions.
+ * Mobile: if `animationName` is not set, the export takes the animation the avatar is playing only when it is an animation generated with Avatar SDK Move. When the avatar wears high-heeled shoes, female animations are exported in their high-heels variant.
 
 ### UI Parameters
 
@@ -190,10 +197,11 @@ let uiParametersMessage = {
     // Mobile version specific parameters
     "isScreenshotButtonVisible": true,
     "isNoPhotoVisible": true,
+    "isMyAvatarsVisible": false,
     "exportButtonText": "Export",
     "age": "teen12",
-    "theme": "dark", 
-    "gender": "female",
+    "theme": "dark",
+    "gender": "female"
 };
 evt.source.postMessage(uiParametersMessage, "*");
 ```
@@ -205,13 +213,14 @@ The parameters of this code are:
 * `isLoginButtonVisible` - this parameter specifies if the Login button is visible. Default value: `true`.
 * `isHomeButtonVisible` - this parameter specifies if the Home button is visible. Default value: `true`.
 * `outfitsBlackList` - a list of outfits that are not available and not shown in the MetaPerson Creator. The complete list of outfits with their names can be found in [REST API documentation](https://api.avatarsdk.com/#id5). By default, all outfits are available. 
-* `skipViewerControls` - a list of controls that are hidden during customization of the avatar. Available values: `'outfits','hairstyles','glasses','age','body','head','color','animations','lighting'`.
+* `skipViewerControls` - a list of controls that are hidden during customization of the avatar. Available values: `'outfits'`, `'hairstyles'`, `'glasses'`, `'age'`, `'body'`, `'head'`, `'color'`, `'tattoo'`, `'animations'`, `'lighting'`. `'color'` hides both the skin color and the hair color menus. The list may be sent again later; the editor follows the latest one.
 * `isScreenshotButtonVisible` - this parameter specifies if the Screenshot button is visible. Default value: `true`.
 * `isNoPhotoVisible` - this parameter specifies if the sample avatars are available. Default value: `true`.
+* `isMyAvatarsVisible` - shows the "My avatars" entry with the avatars previously created by your account. Default value: `false` (open your users' avatars with the [`show_avatar`](#show-avatar) message instead).
 * `exportButtonText` - it allows changing the text of the Export button. 
-* `age` - this parameter specifies the age for all generated avatars. If it is set, the age selection prompt isn't shown. Possible values are `adult`, `teen15`, and `teen12`.
+* `age` - this parameter specifies the age for all generated avatars. If it is set, the age selection prompt isn't shown. Possible values are `adult`, `teen15`, and `teen12`. An empty or unknown value leaves the choice to the user.
 * `theme` - it allows choosing the visual theme for the UI (available options: `dark`, `light`).
-* `gender` - if the application or website already has the information about the required gender, we can skip this question in the UI of the Mobile version. In this case, it shows the second screen with choosing input photo and you can't get back to the first screen with the home button. Available options are `male` and `female`, or can be empty.
+* `gender` - if the application or website already has the information about the required gender, we can skip this question in the UI of the Mobile version. In this case, it shows the second screen with choosing input photo and you can't get back to the first screen with the home button. Available options are `male` and `female`, or can be empty (the user chooses).
 
 ## Action Messages
 
@@ -221,7 +230,7 @@ These messages specify events that tell the MetaPerson Creator to perform some s
 
 * [**Export Avatar**](#export-avatar) - this message allows you to export an avatar from API. It can be required if you hide the button for export from the UI and want to control export functionality not from the iframe, but from an external website or application.
 
-* [**Make Screenshot**](#make-screenshot) - this message allows you to make a screenshot of the avatar. The screenshot captures an avatar head and an upper part of a bust. 
+* [**Make Screenshot**](#make-screenshot) - this message allows you to make a screenshot of the avatar. The screenshot captures an avatar head and an upper part of a bust, or the full body.
 
 * [**Show Avatar**](#show-avatar) - this message allows you to open an already-created avatar and customize it.
 
@@ -246,9 +255,11 @@ Message parameters:
 * `gender` - this parameter specifies the gender of the computed avatar. Possible values are `male` and `female`.
 * `age` - this parameter specifies the age of the avatar. Possible values are `adult`, `teen15`, and `teen12`. The default value is `adult`.
 * `blends` - this parameters allows to configure initial proportions of the avatar's body, head, eyes and nose. See more details below about possible values.
-* `image` - an image in JPEG or PNG format encoded into a base64 string.
+* `image` - an image in JPEG or PNG format encoded into a base64 string (a data URL).
 
-The `gender` parameter can be empty in the Desktop version. In this case, the MetaPerson Creator displays a dialog and prompts the user to manually select an avatar gender. 
+The `gender` parameter can be empty in the Desktop version. In this case, the MetaPerson Creator displays a dialog and prompts the user to manually select an avatar gender. In the Mobile version an empty `gender` or `age` is taken from `set_ui_parameters`, otherwise `female` and `adult` are used.
+
+A `generate_avatar` message sent while another avatar is being generated is ignored; wait for `action_availability_changed` with `avatar_generation` available.
 
 Once the avatar is generated, MetaPerson Creator sends the [`model_generated`](#model-generated) event.
 
@@ -298,7 +309,7 @@ function onExportClicked() {
 Message parameters:
 
 * `eventName` - should be set to `export_avatar`. This tells MetaPerson Creator which request you're making.
-* In the Desktop version you can specify the parameters for this particular export. Parameters are the same as in the [`set_export_parameters`](#export-parameters) message.
+* You can specify the parameters for this particular export (both versions). Parameters are the same as in the [`set_export_parameters`](#export-parameters) message and override it for this export only.
 
 You need to be sure that the avatar is ready for export and displayed on the scene before sending this message.
 
@@ -306,7 +317,7 @@ Once the export is completed, MetaPerson Creator sends a link to this model in t
 
 ### Make Screenshot
 
-The `make_screenshot` event makes a screenshot of the avatar. Use this event when you need to get a preview of the avatar. The screenshot captures an avatar head and an upper part of a bust. 
+The `make_screenshot` event makes a screenshot of the avatar. Use this event when you need to get a preview of the avatar.
 
 ```js
 let makeScreenshotEvent = {
@@ -321,9 +332,11 @@ iframe.contentWindow.postMessage(makeScreenshotEvent, "*");
 Message parameters:
 
 * `eventName` - should be set to `make_screenshot`. This tells MetaPerson Creator which request you're making.
-* `width` - width of the screenshot image. The default value is `640`.
-* `height` - height of the screenshot image. The default value is `480`.
+* `width` - width of the screenshot image. The default value is `640` (Mobile: `1024`).
+* `height` - height of the screenshot image. The default value is `480` (Mobile: `1024`).
 * `mode` - specifies whether the camera captures a headshot or a full-body screenshot. Possible values: `head`, `body`.
+
+The message is ignored while no avatar is shown (see `avatar_screenshot` in [`action_availability_changed`](#action-availability)).
 
 Once the screenshot is done, MetaPerson Creator sends a link to the image in the [`model_screenshot`](#model-screenshot) event.
 
@@ -390,6 +403,8 @@ There are the following events
 
 * [`action_availability_changed`](#action-availability) - The MetaPerson Creator sends this message to tell whether the [`export_avatar`](#export-avatar) and the [`generate_avatar`](#generate-avatar) actions are available at the current moment.
 
+The Mobile version also sends `mobile_loaded` right before `metaperson_creator_loaded`; it is kept for older integrations, use `metaperson_creator_loaded`.
+
 ### MetaPerson Creator Loaded
 
 The `metaperson_creator_loaded` event is sent once the MetaPerson Creator page is loaded. It is the first sent message and indicates that the MetaPerson Creator is initialized and you can send [configuration messages](#configuration-messages).
@@ -399,7 +414,7 @@ Event data:
 * `data.source` - is set to `metaperson_creator`.
 * `data.eventName` - is set to `metaperson_creator_loaded`.
 
-Also, if you missed this message and need to check if the MetaPerson page is loaded, you can use the following JS object:
+Also, if you missed this message and need to check if the MetaPerson page is loaded, you can use the following JS object (Desktop version only):
 ```js
 iframe.contentWindow.metaPersonCreator.isLoaded
 ```
@@ -415,12 +430,12 @@ Event data:
 * `data.isAuthenticated` - indicates if the authentication was successful. Possible values: `true` or `false`.
 * `data.errorMessage` - contains a description of the error in case of failed authentication. 
 
-Also, you can use the following JS object to check the authentication status:
+Also, you can use the following JS object to check the authentication status (Desktop version only):
 ```js
 iframe.contentWindow.metaPersonCreator.isAuthenticated
 ```
 
-This event is available only for the **Desktop version**.
+This event is available in both versions.
 
 ### Model Generated
 
@@ -433,8 +448,8 @@ Event data:
 * `data.avatarCode` - a code of the generated avatar.
 * `data.gender` - a gender of the generated avatar. Possible values: `male` and `female`.
 * `data.photoFileName` - the name of the photo file from which this avatar was generated.
-* `data.photoUrl` - a link to the source photo. The link is valid till the next avatar is generated.
-* `data.photoBytes` - an array of the source photo bytes in JPEG format. This parameter is exclusive to the **Desktop** version.
+* `data.photoUrl` - a link to the source photo. The link is valid till the next avatar is generated. It is a `blob:` URL of the MetaPerson Creator page and can't be loaded from a page on another origin; use `photoBytes`.
+* `data.photoBytes` - an array of the source photo bytes (both versions).
 
 ### Model Exported
 
@@ -457,8 +472,9 @@ Event data:
 
 * `data.source` - is set to `metaperson_creator`.
 * `data.eventName` - is set to `model_screenshot`.
-* `data.screenshotUrl` - a link to the screenshot image. The link points to a local image file that is available within the current session. The link is valid until the next screenshot is taken.
-* `data.imageBytes` - an array of the screenshot image bytes in PNG format. This parameter is exclusive to the **Desktop** version.
+* `data.screenshotUrl` - a link to the screenshot image. Desktop: a link to a local image file that is available within the current session and valid until the next screenshot is taken. Mobile: a `data:` URL with the PNG image.
+* `data.imageBytes` - an array of the screenshot image bytes in PNG format (both versions).
+* `data.avatarCode` - a code of the avatar on the screenshot (Mobile version).
 
 ### Action Availability
 MetaPerson Creator sends this message to indicate if a specific [action](#action-messages) becomes available or unavailable.
@@ -492,7 +508,7 @@ Event data:
 * `data.source` - is set to `metaperson_creator`.
 * `data.eventName` - is set to `action_availability_changed`.
 * `data.actionName` - a name of the action whose availability was changed. Possible values: `avatar_generation`, `avatar_export`, `avatar_screenshot`.
-* `data.isAvailable` - indicates if the action is available.
+* `data.isAvailable` - indicates if the action is available: `1` or `0`.
 
 ## Additional Settings
 
@@ -513,7 +529,7 @@ If you have an image located at `https://example.com/logo.png`, you would format
 
 ### Export Template
 
-The export template is available exclusively for the **Desktop** version.
+The export template is available in both versions.
 
 It is a JSON file that contains additional export parameters. You can specify the export template using the [`set_export_parameters`](#export-parameters) method.
 
