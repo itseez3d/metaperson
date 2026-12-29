@@ -4,6 +4,17 @@
 
 # Desktop Version
 
+### 2.5.0 (2026-12-29)
+
+https://metaperson.avatarsdk.com/2.5.0/iframe.html
+
+**Release notes**:
+
+  * Added new outfits:
+    * Hrazdan
+    * Khosrov
+    * shirt_Hrazdan
+
 ### 2.4.0 (2026-12-24)
 
 https://metaperson.avatarsdk.com/2.4.0/iframe.html
